@@ -1,0 +1,1145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Beverage Inventory Worksheet (EB = BB + P - S)</title>
+    <!-- PWA setup -->
+    <link rel="manifest" href="./manifest.json">
+    <meta name="theme-color" content="#0f172a">
+    <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+    <link rel="apple-touch-icon" href="./icon-192.png">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="InvLedger">
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            50: '#f0fdf4',
+                            100: '#dcfce7',
+                            500: '#22c55e',
+                            600: '#16a34a',
+                            700: '#15803d',
+                            800: '#166534',
+                            900: '#14532d',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        .sheet-scroll::-webkit-scrollbar {
+            height: 10px;
+            width: 10px;
+        }
+        .sheet-scroll::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        .sheet-scroll::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 5px;
+        }
+        .sheet-scroll::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        .sticky-col-1 {
+            position: sticky;
+            left: 0;
+            z-index: 20;
+        }
+        .sticky-col-2 {
+            position: sticky;
+            left: 110px;
+            z-index: 20;
+        }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800 font-sans antialiased min-h-screen flex flex-col">
+
+    <!-- Top Navigation Bar -->
+    <header class="bg-slate-900 text-white shadow-md border-b border-slate-800 sticky top-0 z-40">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <div class="p-2 bg-emerald-600 rounded-lg text-white shadow">
+                    <i data-lucide="clipboard-list" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <h1 class="text-lg font-bold leading-tight flex items-center gap-2">
+                        Inventory Ledger Worksheet
+                        <span class="text-xs font-normal bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 px-2 py-0.5 rounded-full hidden sm:inline-block">
+                            Formula: EB = BB + P - S
+                        </span>
+                    </h1>
+                    <p class="text-xs text-slate-400">Digital Worksheet for Beverage Stock & Balance Ledger</p>
+                </div>
+            </div>
+
+            <div class="flex items-center space-x-2 sm:space-x-3">
+                <!-- Navigation Tabs -->
+                <div class="bg-slate-800 p-1 rounded-lg flex border border-slate-700 text-xs font-medium">
+                    <button id="btn-tab-ledger" onclick="switchTab('ledger')" class="px-3 py-1.5 rounded-md text-white bg-emerald-600 shadow transition flex items-center gap-1.5">
+                        <i data-lucide="table" class="w-4 h-4"></i>
+                        <span class="hidden sm:inline">Ledger Sheet</span>
+                    </button>
+                    <button id="btn-tab-dashboard" onclick="switchTab('dashboard')" class="px-3 py-1.5 rounded-md text-slate-300 hover:text-white transition flex items-center gap-1.5">
+                        <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
+                        <span class="hidden sm:inline">Analytics</span>
+                    </button>
+                </div>
+
+                <button onclick="openAddProductModal()" class="bg-blue-600 hover:bg-blue-500 text-white px-3 py-1.5 rounded-lg text-xs font-semibold shadow transition flex items-center gap-1">
+                    <i data-lucide="package-plus" class="w-4 h-4"></i>
+                    <span class="hidden sm:inline">Add Product</span>
+                </button>
+
+                <button onclick="openNewDateModal()" class="bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded-lg text-xs font-semibold shadow transition flex items-center gap-1">
+                    <i data-lucide="plus" class="w-4 h-4"></i>
+                    <span class="hidden sm:inline">Add Entry</span>
+                </button>
+
+                <button onclick="exportToCSV()" title="Export Ledger to CSV" class="p-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg border border-slate-700 transition">
+                    <i data-lucide="download" class="w-4 h-4"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Formula Bar Notice -->
+    <div class="bg-emerald-900 text-emerald-100 text-xs px-4 py-2 border-b border-emerald-800 flex flex-wrap justify-between items-center gap-2 shadow-inner">
+        <div class="flex items-center gap-2 font-mono">
+            <span class="bg-emerald-800 px-2 py-0.5 rounded text-emerald-200 font-bold">WORKING FORMULA:</span>
+            <span>Ending Balance (EB) = Beginning Balance (BB) + Purchase (P) - Sales (S)</span>
+        </div>
+        <div class="flex items-center gap-4 text-emerald-300 text-[11px]">
+            <span class="flex items-center gap-1"><i data-lucide="lock" class="w-3.5 h-3.5 text-amber-400"></i> Passed Dates Uneditable</span>
+            <span class="flex items-center gap-1"><i data-lucide="refresh-cw" class="w-3.5 h-3.5 text-emerald-400"></i> Auto-Calculated Totals</span>
+        </div>
+    </div>
+
+    <!-- Main Container -->
+    <main class="flex-1 max-w-7xl w-full mx-auto p-3 sm:p-6 space-y-6">
+
+        <!-- TAB 1: LEDGER WORKSHEET VIEW -->
+        <section id="view-ledger" class="space-y-4">
+
+            <!-- Worksheet Tools / Filter -->
+            <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 flex flex-wrap items-center justify-between gap-4">
+                <div class="flex items-center gap-3">
+                    <div class="relative min-w-[200px]">
+                        <i data-lucide="search" class="w-4 h-4 absolute left-3 top-2.5 text-slate-400"></i>
+                        <input type="text" id="search-input" onkeyup="renderLedger()" placeholder="Search Date or Category..." class="w-full pl-9 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    </div>
+                    <button onclick="resetToSampleData()" class="text-xs text-slate-600 hover:text-emerald-700 flex items-center gap-1 px-2.5 py-1.5 border border-slate-300 rounded-lg hover:bg-slate-50 transition">
+                        <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                        Reset Sample Data
+                    </button>
+                </div>
+
+                <!-- Stock Summary Badges -->
+                <div class="flex items-center gap-3 text-xs">
+                    <div class="bg-slate-100 px-3 py-1.5 rounded-lg border border-slate-200">
+                        <span class="text-slate-500">Total Entries:</span>
+                        <strong id="badge-total-entries" class="text-slate-800 ml-1">0</strong>
+                    </div>
+                    <div class="bg-emerald-50 px-3 py-1.5 rounded-lg border border-emerald-200">
+                        <span class="text-emerald-700">Latest RGB Balance:</span>
+                        <strong id="badge-latest-rgb" class="text-emerald-900 ml-1">0</strong>
+                    </div>
+                    <div class="bg-blue-50 px-3 py-1.5 rounded-lg border border-blue-200">
+                        <span class="text-blue-700">Latest PET Balance:</span>
+                        <strong id="badge-latest-pet" class="text-blue-900 ml-1">0</strong>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Ledger Table Container -->
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+                <div class="overflow-x-auto sheet-scroll max-h-[70vh] relative">
+                    <table class="w-full text-xs text-left border-collapse min-w-[1200px]">
+                        <!-- Dynamic Column Header -->
+                        <thead id="ledger-table-head" class="bg-slate-800 text-white uppercase text-[10px] font-bold tracking-wider sticky top-0 z-30 shadow-md">
+                            <!-- Populated dynamically based on registered products -->
+                        </thead>
+
+                        <!-- Dynamic Ledger Rows -->
+                        <tbody id="ledger-table-body" class="divide-y divide-slate-200 text-slate-700 font-mono">
+                            <!-- Populated dynamically by JavaScript -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 2: DASHBOARD / ANALYTICS VIEW -->
+        <section id="view-dashboard" class="space-y-6 hidden">
+            <!-- Analytics Cards -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Total Sales (Units)</span>
+                        <div class="p-2 bg-rose-50 text-rose-600 rounded-lg"><i data-lucide="shopping-cart" class="w-5 h-5"></i></div>
+                    </div>
+                    <div class="mt-3">
+                        <span id="stat-total-sales" class="text-2xl font-bold text-slate-900">0</span>
+                        <p class="text-xs text-slate-500 mt-1">Across all drink categories</p>
+                    </div>
+                </div>
+
+                <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Total Purchases (Units)</span>
+                        <div class="p-2 bg-blue-50 text-blue-600 rounded-lg"><i data-lucide="truck" class="w-5 h-5"></i></div>
+                    </div>
+                    <div class="mt-3">
+                        <span id="stat-total-purchases" class="text-2xl font-bold text-slate-900">0</span>
+                        <p class="text-xs text-slate-500 mt-1">Stock replenished</p>
+                    </div>
+                </div>
+
+                <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Current Ending Balance</span>
+                        <div class="p-2 bg-emerald-50 text-emerald-600 rounded-lg"><i data-lucide="boxes" class="w-5 h-5"></i></div>
+                    </div>
+                    <div class="mt-3">
+                        <span id="stat-ending-balance" class="text-2xl font-bold text-slate-900">0</span>
+                        <p class="text-xs text-emerald-600 mt-1 font-medium">Active stock in warehouse</p>
+                    </div>
+                </div>
+
+                <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Top Selling Item</span>
+                        <div class="p-2 bg-amber-50 text-amber-600 rounded-lg"><i data-lucide="trophy" class="w-5 h-5"></i></div>
+                    </div>
+                    <div class="mt-3">
+                        <span id="stat-top-seller" class="text-2xl font-bold text-slate-900">-</span>
+                        <p class="text-xs text-slate-500 mt-1">Highest sales volume</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Charts Row -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <!-- Main Line Chart: Stock Trends -->
+                <div class="lg:col-span-2 bg-white p-5 rounded-xl shadow-sm border border-slate-200">
+                    <h3 class="text-sm font-bold text-slate-800 mb-4 flex items-center gap-2">
+                        <i data-lucide="line-chart" class="w-4 h-4 text-emerald-600"></i>
+                        RGB Ending Stock Trend Over Time
+                    </h3>
+                    <div class="h-72">
+                        <canvas id="chart-stock-trend"></canvas>
+                    </div>
+                </div>
+
+                <!-- Doughnut Chart: Category Share -->
+                <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 flex flex-col">
+                    <h3 class="text-sm font-bold text-slate-800 mb-4 flex items-center gap-2">
+                        <i data-lucide="pie-chart" class="w-4 h-4 text-blue-600"></i>
+                        Current Inventory Share by Category
+                    </h3>
+                    <div class="h-64 relative flex items-center justify-center my-auto">
+                        <canvas id="chart-category-share"></canvas>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- NEW PRODUCT MODAL -->
+    <div id="modal-product" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-150">
+            <div class="bg-blue-900 text-white p-4 px-6 flex items-center justify-between border-b border-blue-800">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="package-plus" class="w-5 h-5 text-blue-400"></i>
+                    <h3 class="text-base font-bold">Add New Beverage Product</h3>
+                </div>
+                <button onclick="closeProductModal()" class="p-1 hover:bg-blue-800 rounded-lg text-slate-300 hover:text-white transition">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="p-6 space-y-4 text-xs">
+                <div>
+                    <label class="block font-bold text-slate-700 mb-1">Select Group / Category</label>
+                    <select id="prod-group-select" class="w-full p-2 bg-slate-50 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 font-semibold text-slate-800">
+                        <option value="rgb">RGB (Returnable Glass Bottles)</option>
+                        <option value="pet">PET (Plastic Bottles)</option>
+                        <option value="ambo">AMBO (Mineral Water)</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block font-bold text-slate-700 mb-1">Product Code / Name</label>
+                    <input type="text" id="prod-name-input" placeholder="e.g. FANTA, MIRINDA, SPARK" class="w-full p-2 bg-slate-50 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 uppercase font-mono font-bold text-slate-800">
+                    <p class="text-[10px] text-slate-500 mt-1">This item will immediately be added to the worksheet columns with full auto-calculation support.</p>
+                </div>
+            </div>
+
+            <div class="bg-slate-100 p-4 border-t border-slate-200 flex items-center justify-end gap-3">
+                <button onclick="closeProductModal()" class="px-4 py-2 border border-slate-300 rounded-xl hover:bg-slate-200 font-semibold text-slate-700 transition">Cancel</button>
+                <button onclick="saveNewProduct()" class="px-5 py-2 bg-blue-600 hover:bg-blue-500 text-white font-bold rounded-xl shadow transition flex items-center gap-1.5">
+                    <i data-lucide="check" class="w-4 h-4"></i> Save Product
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- NEW/EDIT ENTRY MODAL WITH AUTO-CALCULATION PREVIEW -->
+    <div id="modal-entry" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-5xl overflow-hidden flex flex-col max-h-[90vh] animate-in fade-in zoom-in-95 duration-150">
+            <!-- Modal Header -->
+            <div class="bg-slate-900 text-white p-4 px-6 flex items-center justify-between border-b border-slate-800">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="calendar-plus" class="w-5 h-5 text-emerald-400"></i>
+                    <h3 id="modal-title" class="text-base font-bold">Add New Ledger Date Entry</h3>
+                </div>
+                <button onclick="closeModal()" class="p-1 hover:bg-slate-800 rounded-lg text-slate-400 hover:text-white transition">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <!-- Modal Content Form -->
+            <div class="p-6 overflow-y-auto space-y-6 text-xs">
+                <!-- Date input -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-slate-50 p-4 rounded-xl border border-slate-200">
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">Entry Date (YYYY-MM-DD)</label>
+                        <input type="date" id="form-date" class="w-full p-2 text-sm bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:outline-none font-mono">
+                    </div>
+                    <div class="flex items-center justify-start sm:justify-end">
+                        <label class="inline-flex items-center gap-2 cursor-pointer mt-4 sm:mt-0 bg-emerald-50 text-emerald-800 px-3 py-2 rounded-lg border border-emerald-200">
+                            <input type="checkbox" id="form-auto-carryover" checked onchange="handleCarryoverToggle()" class="rounded text-emerald-600 focus:ring-emerald-500 w-4 h-4">
+                            <span class="font-semibold">Auto-fill Beginning Balance from previous day's Ending Balance</span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Dynamic Form Inputs Container -->
+                <div id="modal-dynamic-form-fields" class="space-y-6">
+                    <!-- Populated dynamically based on registered products -->
+                </div>
+            </div>
+
+            <!-- Modal Footer with Live Formula Preview -->
+            <div class="bg-slate-100 p-4 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-2 bg-emerald-100/80 border border-emerald-300 px-3 py-1.5 rounded-lg text-emerald-900 font-mono text-xs">
+                    <i data-lucide="calculator" class="w-4 h-4 text-emerald-700"></i>
+                    <span>Live Total Calculated EB: <strong id="live-calculated-total-eb" class="text-sm font-black text-emerald-950">0</strong></span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button onclick="closeModal()" class="px-4 py-2 border border-slate-300 rounded-xl hover:bg-slate-200 font-semibold text-slate-700 transition">Cancel</button>
+                    <button onclick="saveEntryFromModal()" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl shadow transition flex items-center gap-1.5">
+                        <i data-lucide="check-circle" class="w-4 h-4"></i> Save Record
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Application Script -->
+    <script>
+        // Registered Dynamic Product Groups
+        let registeredProducts = {
+            rgb: [
+                { id: 'coke', label: 'COKE' },
+                { id: 'sprite', label: 'SPRITE' },
+                { id: 'fpa', label: 'FPA' },
+                { id: 'fo', label: 'FO' }
+            ],
+            pet: [
+                { id: 'coke', label: 'COKE' },
+                { id: 'sprite', label: 'SPRITE' },
+                { id: 'fpa', label: 'FPA' },
+                { id: 'fo', label: 'FO' }
+            ],
+            ambo: [
+                { id: 'orig', label: 'AMBO ORIG' },
+                { id: 'jiva', label: 'AMBO JIVA' },
+                { id: 'pa', label: 'AMBO PA' }
+            ]
+        };
+
+        // Default Ledger Entries
+        const INITIAL_SAMPLE_DATA = [
+            {
+                id: '185883-0801',
+                date: '2012-01-08',
+                rgb: {
+                    bb: { coke: 1811, sprite: 1542, fpa: 500, fo: 600 },
+                    p:  { coke: 0,    sprite: 0,    fpa: 50,  fo: 132 },
+                    s:  { coke: 25,   sprite: 25,   fpa: 100, fo: 264 }
+                },
+                pet: {
+                    bb: { coke: 17, sprite: 637, fpa: 1106, fo: 451 },
+                    p:  { coke: 0,  sprite: 0,   fpa: 0,    fo: 0 },
+                    s:  { coke: 0,  sprite: 12,  fpa: 28,   fo: 56 }
+                },
+                ambo: {
+                    bb: { orig: 501, jiva: 11, pa: 80 },
+                    p:  { orig: 0,   jiva: 0,  pa: 0 },
+                    s:  { orig: 5,   jiva: 1,  pa: 4 }
+                }
+            },
+            {
+                id: '185883-0901',
+                date: '2012-01-09',
+                rgb: {
+                    bb: { coke: 1886, sprite: 1567, fpa: 450, fo: 468 },
+                    p:  { coke: 0,    sprite: 0,    fpa: 3,   fo: 200 },
+                    s:  { coke: 10,   sprite: 10,   fpa: 7,   fo: 0 }
+                },
+                pet: {
+                    bb: { coke: 17, sprite: 625, fpa: 1078, fo: 395 },
+                    p:  { coke: 0,  sprite: 0,   fpa: 0,    fo: 0 },
+                    s:  { coke: 0,  sprite: 15,  fpa: 20,   fo: 20 }
+                },
+                ambo: {
+                    bb: { orig: 496, jiva: 10, pa: 76 },
+                    p:  { orig: 0,   jiva: 0,  pa: 0 },
+                    s:  { orig: 0,   jiva: 2,  pa: 3 }
+                }
+            },
+            {
+                id: '185883-1001',
+                date: '2012-01-10',
+                rgb: {
+                    bb: { coke: 1876, sprite: 1557, fpa: 446, fo: 668 },
+                    p:  { coke: 0,    sprite: 0,    fpa: 4,   fo: 0 },
+                    s:  { coke: 6,    sprite: 6,    fpa: 50,  fo: 168 }
+                },
+                pet: {
+                    bb: { coke: 17, sprite: 610, fpa: 1058, fo: 375 },
+                    p:  { coke: 0,  sprite: 0,   fpa: 0,    fo: 0 },
+                    s:  { coke: 0,  sprite: 28,  fpa: 19,   fo: 50 }
+                },
+                ambo: {
+                    bb: { orig: 496, jiva: 8, pa: 73 },
+                    p:  { orig: 0,   jiva: 0,  pa: 0 },
+                    s:  { orig: 0,   jiva: 1,  pa: 1 }
+                }
+            }
+        ];
+
+        let ledgerEntries = [];
+        let editingEntryId = null;
+        let trendChart = null;
+        let shareChart = null;
+
+        window.addEventListener('DOMContentLoaded', () => {
+            loadFromStorage();
+            renderTableHeader();
+            renderLedger();
+            initLucide();
+        });
+
+        function initLucide() {
+            if (window.lucide) {
+                lucide.createIcons();
+            }
+        }
+
+        function loadFromStorage() {
+            const savedProducts = localStorage.getItem('beverage_registered_products');
+            if (savedProducts) {
+                try { registeredProducts = JSON.parse(savedProducts); } catch(e){}
+            }
+
+            const savedEntries = localStorage.getItem('beverage_ledger_data');
+            if (savedEntries) {
+                try { ledgerEntries = JSON.parse(savedEntries); } catch(e){ ledgerEntries = [...INITIAL_SAMPLE_DATA]; }
+            } else {
+                ledgerEntries = [...INITIAL_SAMPLE_DATA];
+            }
+        }
+
+        function saveToStorage() {
+            localStorage.setItem('beverage_registered_products', JSON.stringify(registeredProducts));
+            localStorage.setItem('beverage_ledger_data', JSON.stringify(ledgerEntries));
+        }
+
+        function resetToSampleData() {
+            if (confirm("Reset ledger worksheet back to default sample records?")) {
+                ledgerEntries = JSON.parse(JSON.stringify(INITIAL_SAMPLE_DATA));
+                saveToStorage();
+                renderTableHeader();
+                renderLedger();
+            }
+        }
+
+        // CORE FORMULA: Ending Balance = Beginning Balance + Purchase - Sales
+        function calculateEndingBalance(bb, p, s) {
+            return (Number(bb) || 0) + (Number(p) || 0) - (Number(s) || 0);
+        }
+
+        // Check if date is in the past compared to today's date
+        function isPassedDate(dateString) {
+            if (!dateString) return false;
+            
+            // Normalize today's date to midnight
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+
+            let entryDate;
+            if (dateString.includes('-')) {
+                const parts = dateString.split('-');
+                entryDate = new Date(parts[0], parts[1] - 1, parts[2]);
+            } else if (dateString.includes('/')) {
+                const parts = dateString.split('/');
+                entryDate = new Date(parts[2], parts[1] - 1, parts[0]);
+            } else {
+                entryDate = new Date(dateString);
+            }
+
+            entryDate.setHours(0, 0, 0, 0);
+            return entryDate.getTime() < today.getTime();
+        }
+
+        // RENDER TABLE HEAD dynamically based on products
+        function renderTableHeader() {
+            const thead = document.getElementById('ledger-table-head');
+            
+            let row1 = `<tr class="border-b border-slate-700">
+                <th rowspan="2" class="p-2.5 w-28 sticky-col-1 bg-slate-800 border-r border-slate-700 text-center">DATE</th>
+                <th rowspan="2" class="p-2.5 w-28 sticky-col-2 bg-slate-800 border-r border-slate-700">CATEGORY</th>`;
+
+            row1 += `<th colspan="${registeredProducts.rgb.length + 1}" class="p-2 bg-emerald-900/80 text-emerald-200 text-center border-r border-slate-700">RGB (Returnable Glass Bottles)</th>`;
+            row1 += `<th colspan="${registeredProducts.pet.length + 1}" class="p-2 bg-blue-900/80 text-blue-200 text-center border-r border-slate-700">PET (Plastic Bottles)</th>`;
+            row1 += `<th colspan="${registeredProducts.ambo.length + 1}" class="p-2 bg-cyan-900/80 text-cyan-200 text-center border-r border-slate-700">AMBO (Water)</th>`;
+
+            row1 += `<th rowspan="2" class="p-2.5 w-28 text-center bg-slate-900">GRAND TOTAL</th>
+                     <th rowspan="2" class="p-2.5 w-16 text-center bg-slate-900">ACTIONS</th>
+                     </tr>`;
+
+            let row2 = `<tr class="border-b border-slate-700 text-[10px] bg-slate-800">`;
+            
+            // RGB columns
+            registeredProducts.rgb.forEach(p => {
+                row2 += `<th class="p-2 border-r border-slate-700 text-center min-w-[70px]">${p.label}</th>`;
+            });
+            row2 += `<th class="p-2 border-r border-slate-700 text-center w-24 bg-emerald-950/60 font-black text-emerald-300">TOTAL RGB</th>`;
+
+            // PET columns
+            registeredProducts.pet.forEach(p => {
+                row2 += `<th class="p-2 border-r border-slate-700 text-center min-w-[70px]">${p.label}</th>`;
+            });
+            row2 += `<th class="p-2 border-r border-slate-700 text-center w-24 bg-blue-950/60 font-black text-blue-300">TOTAL PET</th>`;
+
+            // AMBO columns
+            registeredProducts.ambo.forEach(p => {
+                row2 += `<th class="p-2 border-r border-slate-700 text-center min-w-[70px]">${p.label}</th>`;
+            });
+            row2 += `<th class="p-2 border-r border-slate-700 text-center w-24 bg-cyan-950/60 font-black text-cyan-300">TOTAL AMBO</th>`;
+
+            row2 += `</tr>`;
+
+            thead.innerHTML = row1 + row2;
+        }
+
+        // RENDER LEDGER TABLE ROWS
+        function renderLedger() {
+            const tbody = document.getElementById('ledger-table-body');
+            const searchVal = document.getElementById('search-input').value.toLowerCase().trim();
+
+            tbody.innerHTML = '';
+
+            let filtered = ledgerEntries;
+            if (searchVal) {
+                filtered = ledgerEntries.filter(e => e.date.toLowerCase().includes(searchVal));
+            }
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="30" class="p-8 text-center text-slate-400 bg-white">
+                            No ledger records found matching "${searchVal}".
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            let latestRGB = 0;
+            let latestPET = 0;
+
+            filtered.forEach((entry, idx) => {
+                const pastDate = isPassedDate(entry.date);
+
+                // Helper sums
+                let rgbTotalBB = 0, rgbTotalP = 0, rgbTotalS = 0, rgbTotalEB = 0;
+                let petTotalBB = 0, petTotalP = 0, petTotalS = 0, petTotalEB = 0;
+                let amboTotalBB = 0, amboTotalP = 0, amboTotalS = 0, amboTotalEB = 0;
+
+                // Build Category TD strings
+                let rgbBbTds = '', rgbPTds = '', rgbSTds = '', rgbEbTds = '';
+                registeredProducts.rgb.forEach(p => {
+                    const bb = entry.rgb?.bb?.[p.id] || 0;
+                    const pur = entry.rgb?.p?.[p.id] || 0;
+                    const sal = entry.rgb?.s?.[p.id] || 0;
+                    const eb = calculateEndingBalance(bb, pur, sal);
+
+                    rgbTotalBB += bb; rgbTotalP += pur; rgbTotalS += sal; rgbTotalEB += eb;
+
+                    rgbBbTds += `<td class="p-1.5 text-right border-r border-slate-200">${bb}</td>`;
+                    rgbPTds += `<td class="p-1.5 text-right border-r border-slate-200 ${pur ? 'text-blue-600 font-semibold' : 'text-slate-400'}">${pur || '-'}</td>`;
+                    rgbSTds += `<td class="p-1.5 text-right border-r border-slate-200 ${sal ? 'text-rose-600 font-semibold' : 'text-slate-400'}">${sal || '-'}</td>`;
+                    rgbEbTds += `<td class="p-1.5 text-right border-r border-slate-200 text-emerald-900">${eb}</td>`;
+                });
+
+                let petBbTds = '', petPTds = '', petSTds = '', petEbTds = '';
+                registeredProducts.pet.forEach(p => {
+                    const bb = entry.pet?.bb?.[p.id] || 0;
+                    const pur = entry.pet?.p?.[p.id] || 0;
+                    const sal = entry.pet?.s?.[p.id] || 0;
+                    const eb = calculateEndingBalance(bb, pur, sal);
+
+                    petTotalBB += bb; petTotalP += pur; petTotalS += sal; petTotalEB += eb;
+
+                    petBbTds += `<td class="p-1.5 text-right border-r border-slate-200">${bb}</td>`;
+                    petPTds += `<td class="p-1.5 text-right border-r border-slate-200 ${pur ? 'text-blue-600 font-semibold' : 'text-slate-400'}">${pur || '-'}</td>`;
+                    petSTds += `<td class="p-1.5 text-right border-r border-slate-200 ${sal ? 'text-rose-600 font-semibold' : 'text-slate-400'}">${sal || '-'}</td>`;
+                    petEbTds += `<td class="p-1.5 text-right border-r border-slate-200 text-blue-900">${eb}</td>`;
+                });
+
+                let amboBbTds = '', amboPTds = '', amboSTds = '', amboEbTds = '';
+                registeredProducts.ambo.forEach(p => {
+                    const bb = entry.ambo?.bb?.[p.id] || 0;
+                    const pur = entry.ambo?.p?.[p.id] || 0;
+                    const sal = entry.ambo?.s?.[p.id] || 0;
+                    const eb = calculateEndingBalance(bb, pur, sal);
+
+                    amboTotalBB += bb; amboTotalP += pur; amboTotalS += sal; amboTotalEB += eb;
+
+                    amboBbTds += `<td class="p-1.5 text-right border-r border-slate-200">${bb}</td>`;
+                    amboPTds += `<td class="p-1.5 text-right border-r border-slate-200 ${pur ? 'text-blue-600 font-semibold' : 'text-slate-400'}">${pur || '-'}</td>`;
+                    amboSTds += `<td class="p-1.5 text-right border-r border-slate-200 ${sal ? 'text-rose-600 font-semibold' : 'text-slate-400'}">${sal || '-'}</td>`;
+                    amboEbTds += `<td class="p-1.5 text-right border-r border-slate-200 text-cyan-900">${eb}</td>`;
+                });
+
+                const grandTotalBB = rgbTotalBB + petTotalBB + amboTotalBB;
+                const grandTotalP  = rgbTotalP + petTotalP + amboTotalP;
+                const grandTotalS  = rgbTotalS + petTotalS + amboTotalS;
+                const grandTotalEB = rgbTotalEB + petTotalEB + amboTotalEB;
+
+                if (idx === filtered.length - 1) {
+                    latestRGB = rgbTotalEB;
+                    latestPET = petTotalEB;
+                }
+
+                // Render Action Button: Hide Edit if date is passed
+                const editButtonHtml = pastDate ? `
+                    <span title="Date passed - Editing locked" class="p-1 text-slate-300 cursor-not-allowed">
+                        <i data-lucide="lock" class="w-4 h-4"></i>
+                    </span>
+                ` : `
+                    <button onclick="openEditModal('${entry.id}')" title="Edit Entry" class="p-1.5 text-blue-600 hover:bg-blue-50 rounded-lg transition">
+                        <i data-lucide="edit" class="w-4 h-4"></i>
+                    </button>
+                `;
+
+                // Block HTML
+                const blockHtml = `
+                    <!-- 1. BEGINNING BALANCE ROW -->
+                    <tr class="bg-slate-50/50 hover:bg-slate-100/80 transition">
+                        <td rowspan="4" class="p-2 border-r border-slate-300 sticky-col-1 bg-white font-bold text-center text-slate-800 shadow-sm">
+                            <div>${entry.date}</div>
+                            ${pastDate ? '<span class="text-[9px] bg-slate-100 text-slate-500 border border-slate-200 px-1 py-0.2 rounded font-sans uppercase">Passed</span>' : ''}
+                        </td>
+                        <td class="p-1.5 px-3 border-r border-slate-300 sticky-col-2 bg-slate-100 font-semibold text-slate-700">
+                            B/Balance
+                        </td>
+
+                        ${rgbBbTds}
+                        <td class="p-1.5 text-right border-r border-slate-300 bg-emerald-50/50 font-bold text-emerald-800">${rgbTotalBB}</td>
+
+                        ${petBbTds}
+                        <td class="p-1.5 text-right border-r border-slate-300 bg-blue-50/50 font-bold text-blue-800">${petTotalBB}</td>
+
+                        ${amboBbTds}
+                        <td class="p-1.5 text-right border-r border-slate-300 bg-cyan-50/50 font-bold text-cyan-800">${amboTotalBB}</td>
+
+                        <td class="p-1.5 text-right font-bold text-slate-800 bg-slate-200/60">${grandTotalBB}</td>
+
+                        <td rowspan="4" class="p-2 border-l border-slate-200 text-center bg-white align-middle">
+                            <div class="flex flex-col gap-1 items-center justify-center">
+                                ${editButtonHtml}
+                                <button onclick="deleteEntry('${entry.id}')" title="Delete Entry" class="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg transition">
+                                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+
+                    <!-- 2. PURCHASE ROW -->
+                    <tr class="bg-white hover:bg-slate-50 transition">
+                        <td class="p-1.5 px-3 border-r border-slate-300 sticky-col-2 bg-slate-50 text-blue-700 font-semibold">
+                            Purchase
+                        </td>
+
+                        ${rgbPTds}
+                        <td class="p-1.5 text-right border-r border-slate-300 bg-emerald-50/50 text-blue-700 font-bold">${rgbTotalP || '-'}</td>
+
+                        ${petPTds}
+                        <td class="p-1.5 text-right border-r border-slate-300 bg-blue-50/50 text-blue-700 font-bold">${petTotalP || '-'}</td>
+
+                        ${amboPTds}
+                        <td class="p-1.5 text-right border-r border-slate-300 bg-cyan-50/50 text-blue-700 font-bold">${amboTotalP || '-'}</td>
+
+                        <td class="p-1.5 text-right font-bold text-blue-700 bg-slate-200/60">${grandTotalP || '-'}</td>
+                    </tr>
+
+                    <!-- 3. SALES ROW -->
+                    <tr class="bg-white hover:bg-slate-50 transition">
+                        <td class="p-1.5 px-3 border-r border-slate-300 sticky-col-2 bg-slate-50 text-rose-700 font-semibold">
+                            Sales
+                        </td>
+
+                        ${rgbSTds}
+                        <td class="p-1.5 text-right border-r border-slate-300 bg-emerald-50/50 text-rose-700 font-bold">${rgbTotalS || '-'}</td>
+
+                        ${petSTds}
+                        <td class="p-1.5 text-right border-r border-slate-300 bg-blue-50/50 text-rose-700 font-bold">${petTotalS || '-'}</td>
+
+                        ${amboSTds}
+                        <td class="p-1.5 text-right border-r border-slate-300 bg-cyan-50/50 text-rose-700 font-bold">${amboTotalS || '-'}</td>
+
+                        <td class="p-1.5 text-right font-bold text-rose-700 bg-slate-200/60">${grandTotalS || '-'}</td>
+                    </tr>
+
+                    <!-- 4. ENDING BALANCE ROW (EB = BB + P - S) -->
+                    <tr class="bg-emerald-50/30 hover:bg-emerald-100/50 transition font-bold border-b-2 border-slate-300">
+                        <td class="p-1.5 px-3 border-r border-slate-300 sticky-col-2 bg-emerald-100 text-emerald-900 font-extrabold flex items-center justify-between">
+                            <span>E/Balance</span>
+                            <span class="text-[9px] bg-emerald-200 text-emerald-800 px-1 rounded font-mono">EB</span>
+                        </td>
+
+                        ${rgbEbTds}
+                        <td class="p-1.5 text-right border-r border-slate-300 bg-emerald-200/70 font-black text-emerald-950">${rgbTotalEB}</td>
+
+                        ${petEbTds}
+                        <td class="p-1.5 text-right border-r border-slate-300 bg-blue-200/70 font-black text-blue-950">${petTotalEB}</td>
+
+                        ${amboEbTds}
+                        <td class="p-1.5 text-right border-r border-slate-300 bg-cyan-200/70 font-black text-cyan-950">${amboTotalEB}</td>
+
+                        <td class="p-1.5 text-right font-black text-slate-900 bg-emerald-200/80">${grandTotalEB}</td>
+                    </tr>
+                `;
+
+                tbody.innerHTML += blockHtml;
+            });
+
+            document.getElementById('badge-total-entries').textContent = filtered.length;
+            document.getElementById('badge-latest-rgb').textContent = latestRGB.toLocaleString();
+            document.getElementById('badge-latest-pet').textContent = latestPET.toLocaleString();
+
+            initLucide();
+        }
+
+        // ADD NEW PRODUCT MODAL FUNCTIONS
+        function openAddProductModal() {
+            document.getElementById('prod-name-input').value = '';
+            document.getElementById('modal-product').classList.remove('hidden');
+            initLucide();
+        }
+
+        function closeProductModal() {
+            document.getElementById('modal-product').classList.add('hidden');
+        }
+
+        function saveNewProduct() {
+            const group = document.getElementById('prod-group-select').value;
+            const rawName = document.getElementById('prod-name-input').value.trim().toUpperCase();
+
+            if (!rawName) {
+                alert("Please enter a valid product name/code");
+                return;
+            }
+
+            const prodId = rawName.toLowerCase().replace(/[^a-z0-9]/g, '');
+
+            if (registeredProducts[group].some(p => p.id === prodId)) {
+                alert("This product already exists in this category!");
+                return;
+            }
+
+            registeredProducts[group].push({
+                id: prodId,
+                label: rawName
+            });
+
+            saveToStorage();
+            closeProductModal();
+            renderTableHeader();
+            renderLedger();
+        }
+
+        // MODAL ADD/EDIT ENTRY MANAGEMENT
+        function openNewDateModal() {
+            editingEntryId = null;
+            document.getElementById('modal-title').textContent = "Add New Ledger Date Entry";
+            document.getElementById('form-date').value = new Date().toISOString().split('T')[0];
+
+            const lastEntry = ledgerEntries.length > 0 ? ledgerEntries[ledgerEntries.length - 1] : null;
+
+            renderDynamicModalFields(lastEntry, false);
+            document.getElementById('modal-entry').classList.remove('hidden');
+            calculateModalLiveTotal();
+            initLucide();
+        }
+
+        function openEditModal(entryId) {
+            editingEntryId = entryId;
+            const entry = ledgerEntries.find(e => e.id === entryId);
+            if (!entry) return;
+
+            if (isPassedDate(entry.date)) {
+                alert("Editing is disabled for past dates.");
+                return;
+            }
+
+            document.getElementById('modal-title').textContent = "Edit Ledger Entry (" + entry.date + ")";
+            document.getElementById('form-date').value = entry.date;
+
+            renderDynamicModalFields(entry, true);
+            document.getElementById('modal-entry').classList.remove('hidden');
+            calculateModalLiveTotal();
+            initLucide();
+        }
+
+        function closeModal() {
+            document.getElementById('modal-entry').classList.add('hidden');
+        }
+
+        // RENDER MODAL INPUT FIELDS dynamically
+        function renderDynamicModalFields(sourceEntry, isExactEdit) {
+            const container = document.getElementById('modal-dynamic-form-fields');
+            container.innerHTML = '';
+
+            const groups = [
+                { key: 'rgb', title: 'RGB (Returnable Glass Bottles)', color: 'emerald' },
+                { key: 'pet', title: 'PET (Plastic Bottles)', color: 'blue' },
+                { key: 'ambo', title: 'AMBO (Mineral Water)', color: 'cyan' }
+            ];
+
+            groups.forEach(grp => {
+                const prods = registeredProducts[grp.key];
+                
+                let html = `<div>
+                    <h4 class="font-bold text-${grp.color}-800 bg-${grp.color}-100/70 p-2 rounded-lg mb-2 flex items-center gap-1.5">
+                        <i data-lucide="package" class="w-4 h-4"></i> ${grp.title}
+                    </h4>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">`;
+
+                // 1. Beginning Balance Block
+                html += `<div class="p-3 border border-slate-200 rounded-xl bg-slate-50">
+                    <span class="font-bold text-slate-700 block mb-2 border-b pb-1">Beginning Balance (BB)</span>
+                    <div class="grid grid-cols-2 gap-2">`;
+                prods.forEach(p => {
+                    let val = 0;
+                    if (sourceEntry) {
+                        if (isExactEdit) {
+                            val = sourceEntry[grp.key]?.bb?.[p.id] || 0;
+                        } else {
+                            // Carryover calculation
+                            const bb = sourceEntry[grp.key]?.bb?.[p.id] || 0;
+                            const pur = sourceEntry[grp.key]?.p?.[p.id] || 0;
+                            const sal = sourceEntry[grp.key]?.s?.[p.id] || 0;
+                            val = calculateEndingBalance(bb, pur, sal);
+                        }
+                    }
+                    html += `<div><label class="text-[10px] text-slate-500">${p.label}</label>
+                             <input type="number" id="in-${grp.key}-bb-${p.id}" value="${val}" oninput="calculateModalLiveTotal()" class="w-full p-1.5 border border-slate-300 rounded font-mono font-bold text-slate-800"></div>`;
+                });
+                html += `</div></div>`;
+
+                // 2. Purchase Block
+                html += `<div class="p-3 border border-slate-200 rounded-xl bg-slate-50">
+                    <span class="font-bold text-blue-700 block mb-2 border-b pb-1">Purchase (P)</span>
+                    <div class="grid grid-cols-2 gap-2">`;
+                prods.forEach(p => {
+                    const val = isExactEdit ? (sourceEntry[grp.key]?.p?.[p.id] || 0) : 0;
+                    html += `<div><label class="text-[10px] text-slate-500">${p.label}</label>
+                             <input type="number" id="in-${grp.key}-p-${p.id}" value="${val}" oninput="calculateModalLiveTotal()" class="w-full p-1.5 border border-slate-300 rounded font-mono font-bold text-blue-700"></div>`;
+                });
+                html += `</div></div>`;
+
+                // 3. Sales Block
+                html += `<div class="p-3 border border-slate-200 rounded-xl bg-slate-50">
+                    <span class="font-bold text-rose-700 block mb-2 border-b pb-1">Sales (S)</span>
+                    <div class="grid grid-cols-2 gap-2">`;
+                prods.forEach(p => {
+                    const val = isExactEdit ? (sourceEntry[grp.key]?.s?.[p.id] || 0) : 0;
+                    html += `<div><label class="text-[10px] text-slate-500">${p.label}</label>
+                             <input type="number" id="in-${grp.key}-s-${p.id}" value="${val}" oninput="calculateModalLiveTotal()" class="w-full p-1.5 border border-slate-300 rounded font-mono font-bold text-rose-700"></div>`;
+                });
+                html += `</div></div>`;
+
+                html += `</div></div>`;
+                container.innerHTML += html;
+            });
+        }
+
+        // Live Calculate EB inside the Modal
+        function calculateModalLiveTotal() {
+            let totalEB = 0;
+
+            ['rgb', 'pet', 'ambo'].forEach(grpKey => {
+                registeredProducts[grpKey].forEach(p => {
+                    const bb = Number(document.getElementById(`in-${grpKey}-bb-${p.id}`)?.value) || 0;
+                    const pur = Number(document.getElementById(`in-${grpKey}-p-${p.id}`)?.value) || 0;
+                    const sal = Number(document.getElementById(`in-${grpKey}-s-${p.id}`)?.value) || 0;
+
+                    totalEB += calculateEndingBalance(bb, pur, sal);
+                });
+            });
+
+            document.getElementById('live-calculated-total-eb').textContent = totalEB.toLocaleString();
+        }
+
+        function saveEntryFromModal() {
+            const dateVal = document.getElementById('form-date').value;
+            if (!dateVal) {
+                alert("Please select a valid date");
+                return;
+            }
+
+            const newEntryObj = {
+                id: editingEntryId || ('entry-' + Date.now()),
+                date: dateVal,
+                rgb: { bb: {}, p: {}, s: {} },
+                pet: { bb: {}, p: {}, s: {} },
+                ambo: { bb: {}, p: {}, s: {} }
+            };
+
+            ['rgb', 'pet', 'ambo'].forEach(grpKey => {
+                registeredProducts[grpKey].forEach(p => {
+                    newEntryObj[grpKey].bb[p.id] = Number(document.getElementById(`in-${grpKey}-bb-${p.id}`)?.value) || 0;
+                    newEntryObj[grpKey].p[p.id]  = Number(document.getElementById(`in-${grpKey}-p-${p.id}`)?.value) || 0;
+                    newEntryObj[grpKey].s[p.id]  = Number(document.getElementById(`in-${grpKey}-s-${p.id}`)?.value) || 0;
+                });
+            });
+
+            if (editingEntryId) {
+                const idx = ledgerEntries.findIndex(e => e.id === editingEntryId);
+                if (idx !== -1) ledgerEntries[idx] = newEntryObj;
+            } else {
+                ledgerEntries.push(newEntryObj);
+            }
+
+            // Keep chronological order
+            ledgerEntries.sort((a, b) => a.date.localeCompare(b.date));
+
+            saveToStorage();
+            closeModal();
+            renderLedger();
+        }
+
+        function deleteEntry(entryId) {
+            if (confirm("Are you sure you want to delete this date entry?")) {
+                ledgerEntries = ledgerEntries.filter(e => e.id !== entryId);
+                saveToStorage();
+                renderLedger();
+            }
+        }
+
+        // TAB NAVIGATION
+        function switchTab(tab) {
+            const viewLedger = document.getElementById('view-ledger');
+            const viewDashboard = document.getElementById('view-dashboard');
+            const btnLedger = document.getElementById('btn-tab-ledger');
+            const btnDash = document.getElementById('btn-tab-dashboard');
+
+            if (tab === 'ledger') {
+                viewLedger.classList.remove('hidden');
+                viewDashboard.classList.add('hidden');
+                btnLedger.className = "px-3 py-1.5 rounded-md text-white bg-emerald-600 shadow transition flex items-center gap-1.5";
+                btnDash.className = "px-3 py-1.5 rounded-md text-slate-300 hover:text-white transition flex items-center gap-1.5";
+            } else {
+                viewLedger.classList.add('hidden');
+                viewDashboard.classList.remove('hidden');
+                btnDash.className = "px-3 py-1.5 rounded-md text-white bg-emerald-600 shadow transition flex items-center gap-1.5";
+                btnLedger.className = "px-3 py-1.5 rounded-md text-slate-300 hover:text-white transition flex items-center gap-1.5";
+                renderDashboard();
+            }
+            initLucide();
+        }
+
+        // DASHBOARD CALCULATIONS
+        function renderDashboard() {
+            let totalSales = 0;
+            let totalPurchases = 0;
+            let latestEndingBalance = 0;
+
+            const salesByProduct = {};
+
+            ledgerEntries.forEach(entry => {
+                ['rgb', 'pet', 'ambo'].forEach(grp => {
+                    registeredProducts[grp].forEach(p => {
+                        const s = entry[grp]?.s?.[p.id] || 0;
+                        const pur = entry[grp]?.p?.[p.id] || 0;
+                        const name = `${p.label} (${grp.toUpperCase()})`;
+
+                        salesByProduct[name] = (salesByProduct[name] || 0) + s;
+                        totalSales += s;
+                        totalPurchases += pur;
+                    });
+                });
+            });
+
+            let topProduct = '-';
+            let maxSales = 0;
+            for (let prod in salesByProduct) {
+                if (salesByProduct[prod] > maxSales) {
+                    maxSales = salesByProduct[prod];
+                    topProduct = prod;
+                }
+            }
+
+            if (ledgerEntries.length > 0) {
+                const last = ledgerEntries[ledgerEntries.length - 1];
+                ['rgb', 'pet', 'ambo'].forEach(grp => {
+                    registeredProducts[grp].forEach(p => {
+                        const bb = last[grp]?.bb?.[p.id] || 0;
+                        const pur = last[grp]?.p?.[p.id] || 0;
+                        const s = last[grp]?.s?.[p.id] || 0;
+                        latestEndingBalance += calculateEndingBalance(bb, pur, s);
+                    });
+                });
+            }
+
+            document.getElementById('stat-total-sales').textContent = totalSales.toLocaleString();
+            document.getElementById('stat-total-purchases').textContent = totalPurchases.toLocaleString();
+            document.getElementById('stat-ending-balance').textContent = latestEndingBalance.toLocaleString();
+            document.getElementById('stat-top-seller').textContent = topProduct + " (" + maxSales + ")";
+
+            renderCharts();
+        }
+
+        function renderCharts() {
+            const dates = ledgerEntries.map(e => e.date);
+
+            // Chart datasets for RGB
+            const datasets = registeredProducts.rgb.map((p, idx) => {
+                const colors = ['#ef4444', '#22c55e', '#f59e0b', '#3b82f6', '#8b5cf6', '#ec4899'];
+                return {
+                    label: p.label,
+                    data: ledgerEntries.map(e => calculateEndingBalance(e.rgb?.bb?.[p.id]||0, e.rgb?.p?.[p.id]||0, e.rgb?.s?.[p.id]||0)),
+                    borderColor: colors[idx % colors.length],
+                    tension: 0.3,
+                    fill: false
+                };
+            });
+
+            const ctxTrend = document.getElementById('chart-stock-trend').getContext('2d');
+            if (trendChart) trendChart.destroy();
+
+            trendChart = new Chart(ctxTrend, {
+                type: 'line',
+                data: { labels: dates, datasets: datasets },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { position: 'top' } }
+                }
+            });
+
+            // Doughnut Chart
+            const last = ledgerEntries[ledgerEntries.length - 1];
+            let rgbTotalEB = 0, petTotalEB = 0, amboTotalEB = 0;
+            if (last) {
+                registeredProducts.rgb.forEach(p => rgbTotalEB += calculateEndingBalance(last.rgb?.bb?.[p.id]||0, last.rgb?.p?.[p.id]||0, last.rgb?.s?.[p.id]||0));
+                registeredProducts.pet.forEach(p => petTotalEB += calculateEndingBalance(last.pet?.bb?.[p.id]||0, last.pet?.p?.[p.id]||0, last.pet?.s?.[p.id]||0));
+                registeredProducts.ambo.forEach(p => amboTotalEB += calculateEndingBalance(last.ambo?.bb?.[p.id]||0, last.ambo?.p?.[p.id]||0, last.ambo?.s?.[p.id]||0));
+            }
+
+            const ctxShare = document.getElementById('chart-category-share').getContext('2d');
+            if (shareChart) shareChart.destroy();
+
+            shareChart = new Chart(ctxShare, {
+                type: 'doughnut',
+                data: {
+                    labels: ['RGB Bottles', 'PET Bottles', 'Ambo Water'],
+                    datasets: [{
+                        data: [rgbTotalEB, petTotalEB, amboTotalEB],
+                        backgroundColor: ['#10b981', '#3b82f6', '#06b6d4'],
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { position: 'bottom' } }
+                }
+            });
+        }
+
+        // CSV EXPORT
+        function exportToCSV() {
+            let csvContent = "data:text/csv;charset=utf-8,";
+            let header = "Date,Category";
+
+            ['rgb', 'pet', 'ambo'].forEach(grp => {
+                registeredProducts[grp].forEach(p => {
+                    header += `,${p.label} ${grp.toUpperCase()}`;
+                });
+                header += `,TOTAL ${grp.toUpperCase()}`;
+            });
+            header += ",GRAND TOTAL\n";
+            csvContent += header;
+
+            ledgerEntries.forEach(e => {
+                ['B/Balance', 'Purchase', 'Sales', 'E/Balance'].forEach(rowType => {
+                    let rowStr = `"${e.date}","${rowType}"`;
+                    let grandTotal = 0;
+
+                    ['rgb', 'pet', 'ambo'].forEach(grp => {
+                        let grpSum = 0;
+                        registeredProducts[grp].forEach(p => {
+                            let val = 0;
+                            if (rowType === 'B/Balance') val = e[grp]?.bb?.[p.id] || 0;
+                            if (rowType === 'Purchase') val = e[grp]?.p?.[p.id] || 0;
+                            if (rowType === 'Sales') val = e[grp]?.s?.[p.id] || 0;
+                            if (rowType === 'E/Balance') val = calculateEndingBalance(e[grp]?.bb?.[p.id]||0, e[grp]?.p?.[p.id]||0, e[grp]?.s?.[p.id]||0);
+
+                            rowStr += `,${val}`;
+                            grpSum += val;
+                        });
+                        rowStr += `,${grpSum}`;
+                        grandTotal += grpSum;
+                    });
+
+                    rowStr += `,${grandTotal}\n`;
+                    csvContent += rowStr;
+                });
+            });
+
+            const encodedUri = encodeURI(csvContent);
+            const link = document.createElement("a");
+            link.setAttribute("href", encodedUri);
+            link.setAttribute("download", `Beverage_Inventory_Worksheet_${new Date().toISOString().slice(0,10)}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+    </script>
+    <script>
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('./service-worker.js').catch(console.error);
+            });
+        }
+    </script>
+</body>
+</html>
